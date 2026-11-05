@@ -13,6 +13,7 @@ dependencies = [
   "pydantic-settings>=2.7,<3", "PyJWT>=2.10,<3", "argon2-cffi>=23.1,<26",
   "nh3>=0.2.20,<1", "httpx>=0.28,<1", "email-validator>=2.2,<3",
   "anyio>=4.8,<5", "certifi>=2026.10.19,<2027",
+  "Pillow>=12,<14",
 ]
 
 [project.optional-dependencies]
@@ -44,3 +45,6 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 addopts = "-ra"
 markers = ["integration: requires a migrated disposable PostgreSQL database"]
+
+[tool.setuptools.package-data]
+app = ["publication.json"]

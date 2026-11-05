@@ -90,6 +90,8 @@ def article_query(
             Article.excerpt,
             Article.featured_image,
             Article.featured_image_alt,
+            Article.primary_keywords,
+            Article.secondary_keywords,
             Article.author_id,
             Article.created_by_id,
             Article.article_type_id,

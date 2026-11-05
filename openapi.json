@@ -9864,7 +9864,7 @@
           "Media"
         ],
         "summary": "Upload",
-        "description": "Upload raw JPEG/PNG/GIF/WebP bytes with the corresponding image Content-Type.",
+        "description": "Upload raw JPEG/PNG/GIF/WebP bytes; stored as a center-cropped 1600x900 WebP.",
         "operationId": "upload_api_v1_media_images_post",
         "responses": {
           "201": {
@@ -10405,6 +10405,20 @@
             ],
             "title": "Featured Image Alt"
           },
+          "primary_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Primary Keywords"
+          },
+          "secondary_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Secondary Keywords"
+          },
           "author": {
             "anyOf": [
               {
@@ -10574,6 +10588,8 @@
           "excerpt",
           "featured_image",
           "featured_image_alt",
+          "primary_keywords",
+          "secondary_keywords",
           "author",
           "article_type",
           "categories",
@@ -10642,6 +10658,20 @@
               }
             ],
             "title": "Featured Image Alt"
+          },
+          "primary_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Primary Keywords"
+          },
+          "secondary_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Secondary Keywords"
           },
           "author": {
             "anyOf": [
@@ -10774,6 +10804,8 @@
           "excerpt",
           "featured_image",
           "featured_image_alt",
+          "primary_keywords",
+          "secondary_keywords",
           "author",
           "article_type",
           "categories",
@@ -10917,6 +10949,26 @@
             ],
             "title": "Meta Description"
           },
+          "primary_keywords": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Primary Keywords"
+          },
+          "secondary_keywords": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Secondary Keywords"
+          },
           "schema": {
             "anyOf": [
               {
@@ -11046,6 +11098,20 @@
             ],
             "title": "Featured Image Alt"
           },
+          "primary_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Primary Keywords"
+          },
+          "secondary_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Secondary Keywords"
+          },
           "author": {
             "anyOf": [
               {
@@ -11157,6 +11223,8 @@
           "excerpt",
           "featured_image",
           "featured_image_alt",
+          "primary_keywords",
+          "secondary_keywords",
           "author",
           "article_type",
           "categories",
@@ -11236,6 +11304,20 @@
             ],
             "title": "Featured Image Alt"
           },
+          "primary_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Primary Keywords"
+          },
+          "secondary_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Secondary Keywords"
+          },
           "author": {
             "anyOf": [
               {
@@ -11309,6 +11391,8 @@
           "excerpt",
           "featured_image",
           "featured_image_alt",
+          "primary_keywords",
+          "secondary_keywords",
           "author",
           "article_type",
           "categories",
@@ -11382,6 +11466,26 @@
               }
             ],
             "title": "Meta Description"
+          },
+          "primary_keywords": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Primary Keywords"
+          },
+          "secondary_keywords": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Secondary Keywords"
           },
           "schema": {
             "anyOf": [

@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     db_statement_timeout_ms: int = Field(default=10000, ge=100)
     db_lock_timeout_ms: int = Field(default=3000, ge=100)
     request_timeout_seconds: float = Field(default=30, ge=1)
-    max_body_bytes: int = Field(default=2097152, ge=1024, le=8388608)
+    max_body_bytes: int = Field(default=10485760, ge=1024, le=10485760)
     limiter_max_keys: int = Field(default=10000, ge=100, le=100000)
     login_account_per_minute: int = Field(default=5, ge=1)
     login_ip_per_minute: int = Field(default=30, ge=1)
@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     cloudinary_cloud_name: str | None = None
     cloudinary_api_key: str | None = None
     cloudinary_api_secret: SecretStr | None = None
-    cloudinary_max_image_bytes: int = Field(default=2097152, ge=1024, le=8388608)
+    cloudinary_max_image_bytes: int = Field(default=10485760, ge=1024, le=10485760)
     media_cleanup_grace_hours: int = Field(default=24, ge=1)
     nextjs_revalidation_url: str | None = None
     nextjs_revalidation_secret: SecretStr | None = None

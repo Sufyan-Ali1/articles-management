@@ -16,7 +16,7 @@ class MediaResponse(BaseModel):
 
 @router.post("/media/images", status_code=201, response_model=Data[MediaResponse])
 async def upload(request: Request, session: Session, actor: Actor) -> Data[MediaResponse]:
-    """Upload raw JPEG/PNG/GIF/WebP bytes with the corresponding image Content-Type."""
+    """Upload raw JPEG/PNG/GIF/WebP bytes; stored as a center-cropped 1600x900 WebP."""
     settings = request.app.state.settings
     limit = min(settings.cloudinary_max_image_bytes, settings.max_body_bytes)
     body = bytearray()

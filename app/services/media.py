@@ -1,9 +1,12 @@
 from datetime import UTC, datetime, timedelta
 from html.parser import HTMLParser
+from io import BytesIO
 from typing import Any
 from uuid import uuid4
 
 import httpx
+from anyio import to_thread
+from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +16,8 @@ from app.models import Article, MediaAsset, User
 from app.services.common import advisory_lock, transaction
 
 MEDIA_LOCK = 730019
+IMAGE_SIZE = (1600, 900)
+MAX_IMAGE_PIXELS = 20_000_000
 
 
 class ImageParser(HTMLParser):
@@ -108,13 +113,38 @@ def image_type(data: bytes) -> str:
     raise APIError(422, "invalid_image", "Choose a JPEG, PNG, GIF, or WebP image")
 
 
+def prepare_image(data: bytes) -> bytes:
+    """Decode, orient, center-crop and encode the first frame before uploading."""
+    image_type(data)
+    try:
+        with Image.open(BytesIO(data), formats=["JPEG", "PNG", "GIF", "WEBP"]) as source:
+            if source.width * source.height > MAX_IMAGE_PIXELS:
+                raise APIError(422, "invalid_image", "Image must contain at most 20 million pixels")
+            source.load()
+            with ImageOps.exif_transpose(source) as oriented:
+                mode = "RGBA" if oriented.has_transparency_data else "RGB"
+                with oriented.convert(mode) as converted:
+                    with ImageOps.fit(
+                        converted, IMAGE_SIZE, method=Image.Resampling.LANCZOS
+                    ) as image:
+                        # Strip source metadata, including EXIF location and orientation.
+                        image.info.clear()
+                        output = BytesIO()
+                        image.save(output, format="WEBP", quality=85, method=4)
+                        return output.getvalue()
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        raise APIError(
+            422, "invalid_image", "Choose a valid JPEG, PNG, GIF, or WebP image"
+        ) from None
+
+
 async def upload_image(
     session: AsyncSession, actor: User, data: bytes, settings: Settings
 ) -> MediaAsset:
     credentials(settings)
     if not data or len(data) > min(settings.cloudinary_max_image_bytes, settings.max_body_bytes):
         raise APIError(413, "image_too_large", "Image exceeds the configured upload size limit")
-    extension = image_type(data)
+    data = await to_thread.run_sync(prepare_image, data)
     # Persist before the external request, so timed-out uploads can still be cleaned up.
     asset = MediaAsset(
         public_id=f"blog_uploads/{uuid4().hex}",
@@ -129,13 +159,13 @@ async def upload_image(
         {
             "public_id": asset.public_id,
             "overwrite": "false",
-            "allowed_formats": "jpg,png,gif,webp",
+            "allowed_formats": "webp",
         },
         {
             "file": (
-                f"image.{extension}",
+                "image.webp",
                 data,
-                f"image/{'jpeg' if extension == 'jpg' else extension}",
+                "image/webp",
             )
         },
     )

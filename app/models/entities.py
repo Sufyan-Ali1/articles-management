@@ -16,7 +16,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import INET, JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, Timestamps
@@ -130,6 +130,12 @@ class Article(Timestamps, Base):
     status: Mapped[str] = mapped_column(String(30), server_default="draft")
     meta_title: Mapped[str | None] = mapped_column(String(300))
     meta_description: Mapped[str | None] = mapped_column(Text)
+    primary_keywords: Mapped[list[str]] = mapped_column(
+        ARRAY(String(300)), default=list, server_default=text("'{}'::varchar[]")
+    )
+    secondary_keywords: Mapped[list[str]] = mapped_column(
+        ARRAY(String(300)), default=list, server_default=text("'{}'::varchar[]")
+    )
     schema: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     is_featured: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     view_count: Mapped[int] = mapped_column(BigInteger, server_default="0")

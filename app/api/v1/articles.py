@@ -26,6 +26,7 @@ from app.services.articles import (
     update_article,
 )
 from app.services.scheduling import schedule_article
+from app.services.structured_data import article_graph
 from app.utils.pagination import page_response
 
 router = APIRouter(tags=["Articles"])
@@ -50,7 +51,10 @@ async def public_articles(
     response_model=Data[ArticleResponse],
 )
 async def article_detail(slug: str, session: Session) -> Data[ArticleResponse]:
-    return Data(data=ArticleResponse.model_validate(await public_detail(session, slug)))
+    row = await public_detail(session, slug)
+    result = ArticleResponse.model_validate(row)
+    result.schema_data = article_graph(row)
+    return Data(data=result)
 
 
 @router.get("/admin/articles", response_model=Page[AdminArticleSummary])

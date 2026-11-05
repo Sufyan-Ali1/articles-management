@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
 from pydantic import AwareDatetime, Field, field_validator, model_validator
@@ -7,6 +7,8 @@ from pydantic import AwareDatetime, Field, field_validator, model_validator
 from app.schemas.authors import AuthorResponse
 from app.schemas.common import ArticleStatus, Input, Output
 from app.utils.validation import safe_url, validate_jsonld, validate_slug
+
+Keyword = Annotated[str, Field(min_length=1, max_length=300)]
 
 
 class ClassificationCreate(Input):
@@ -65,6 +67,8 @@ class ArticleFields(Input):
     featured_image_alt: str | None = Field(default=None, max_length=300)
     meta_title: str | None = Field(default=None, max_length=300)
     meta_description: str | None = Field(default=None, max_length=10000)
+    primary_keywords: list[Keyword] = Field(default_factory=list, max_length=100)
+    secondary_keywords: list[Keyword] = Field(default_factory=list, max_length=100)
     schema_data: dict[str, Any] | None = Field(default=None, alias="schema")
 
     @field_validator("featured_image")
@@ -153,6 +157,8 @@ class ArticleSummary(Output):
     excerpt: str | None
     featured_image: str | None
     featured_image_alt: str | None
+    primary_keywords: list[str]
+    secondary_keywords: list[str]
     author: AuthorResponse | None
     article_type: ClassificationResponse | None
     categories: list[CategoryResponse]
