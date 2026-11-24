@@ -24,16 +24,19 @@ from app.api.v1 import (
     contacts,
     logs,
     media,
+    public,
     requests,
     subscriptions,
     users,
 )
+from app.core.cache import PublicCache
 from app.core.config import Settings, get_settings
 from app.core.errors import APIError
 from app.core.limits import RateLimiter
 from app.core.logging import configure_logging
 from app.core.middleware import RequestProtection
 from app.core.security import hash_password
+from app.db import lifecycle  # noqa: F401
 from app.db.session import create_database
 from app.integrations.nextjs import Revalidator
 from app.schemas.common import Data, ErrorResponse
@@ -50,6 +53,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         configure_logging()
         engine, factory = create_database(config)
+        application.state.public_cache = PublicCache(
+            enabled=config.public_cache_enabled,
+            max_entries=config.public_cache_max_entries,
+            max_bytes=config.public_cache_max_bytes,
+            max_flights=config.public_cache_max_flights,
+        )
+        application.state.scheduler_wake = asyncio.Event()
+        factory.configure(
+            info={
+                "public_cache": application.state.public_cache,
+                "scheduler_wake": application.state.scheduler_wake,
+            }
+        )
         application.state.engine = engine
         application.state.session_factory = factory
         application.state.dummy_hash = await hash_password(secrets.token_urlsafe(32))
@@ -61,10 +77,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 trust_env=False,
             ) as client:
                 application.state.revalidator = Revalidator(config, client)
+                retry_task = asyncio.create_task(application.state.revalidator.retry_worker())
                 scheduler_task = None
                 if config.article_scheduler_enabled:
                     scheduler_task = asyncio.create_task(
-                        article_scheduler_worker(factory, config, application.state.revalidator)
+                        article_scheduler_worker(
+                            factory,
+                            config,
+                            application.state.revalidator,
+                            application.state.scheduler_wake,
+                        )
                     )
                 cleanup_task = None
                 if (
@@ -76,6 +98,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 try:
                     yield
                 finally:
+                    retry_task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await retry_task
                     if scheduler_task is not None:
                         scheduler_task.cancel()
                         with suppress(asyncio.CancelledError):
@@ -163,6 +188,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     for router in (
+        public.router,
         auth.router,
         authors.router,
         users.router,

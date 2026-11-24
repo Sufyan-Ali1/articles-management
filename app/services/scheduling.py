@@ -2,7 +2,8 @@
 
 import asyncio
 import logging
-from datetime import UTC, datetime
+import random
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import select
@@ -62,7 +63,11 @@ async def schedule_article(
 
 
 async def publish_due_articles(
-    factory: async_sessionmaker[AsyncSession], revalidator: Revalidator
+    factory: async_sessionmaker[AsyncSession],
+    revalidator: Revalidator,
+    *,
+    deferred: dict[UUID, datetime] | None = None,
+    retry_seconds: float = 30,
 ) -> int:
     async with factory() as session:
         identities = list(
@@ -73,6 +78,7 @@ async def publish_due_articles(
                         Article.status == "scheduled",
                         Article.scheduled_publish_at <= datetime.now(UTC),
                     )
+                    .where(Article.id.not_in(list(deferred or {})))
                     .order_by(Article.scheduled_publish_at, Article.id)
                     .limit(100)
                 )
@@ -111,17 +117,79 @@ async def publish_due_articles(
         except APIError as exc:
             # Invalid references/authors can be repaired; keep the schedule for retry.
             logger.warning("article.schedule_blocked entity_id=%s code=%s", identity, exc.code)
+            if deferred is not None:
+                deferred[identity] = datetime.now(UTC) + timedelta(seconds=retry_seconds)
         except Exception:
             logger.error("article.schedule_failed entity_id=%s", identity)
+            if deferred is not None:
+                deferred[identity] = datetime.now(UTC) + timedelta(seconds=retry_seconds)
     return published
 
 
-async def article_scheduler_worker(
-    factory: async_sessionmaker[AsyncSession], settings: Settings, revalidator: Revalidator
-) -> None:
-    while True:
+async def wait_for_schedule_change(wake: asyncio.Event, deadline: datetime | None) -> None:
+    """Wall-clock checks do not touch PostgreSQL. Recheck after host sleep/clock changes."""
+    while not wake.is_set():
+        remaining = (deadline - datetime.now(UTC)).total_seconds() if deadline else None
+        if remaining is not None and remaining <= 0:
+            return
         try:
-            await publish_due_articles(factory, revalidator)
+            await asyncio.wait_for(wake.wait(), timeout=min(30, remaining) if remaining else 30)
+        except TimeoutError:
+            pass
+
+
+async def article_scheduler_worker(
+    factory: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    revalidator: Revalidator,
+    wake: asyncio.Event | None = None,
+) -> None:
+    # Supported topology: one process; every API schedule-affecting commit signals wake.
+    # Startup always reconciles durable PostgreSQL state, including overdue work.
+    wake = wake or asyncio.Event()
+    deferred: dict[UUID, datetime] = {}
+    failures = 0
+    while True:
+        wake.clear()  # Clear BEFORE reading, so commits during the read cannot be lost.
+        now = datetime.now(UTC)
+        deferred = {key: value for key, value in deferred.items() if value > now}
+        try:
+            if settings.article_scheduler_mode == "poll":
+                await publish_due_articles(factory, revalidator)
+                deadline = datetime.now(UTC) + timedelta(
+                    seconds=settings.article_scheduler_interval_seconds
+                )
+            else:
+                async with factory() as session:
+                    deadline = await session.scalar(
+                        select(Article.scheduled_publish_at)
+                        .where(Article.status == "scheduled", Article.id.not_in(list(deferred)))
+                        .order_by(Article.scheduled_publish_at, Article.id)
+                        .limit(1)
+                    )
+                if deadline is not None and deadline <= datetime.now(UTC):
+                    if len(deferred) >= 1000:
+                        # Bound exclusions/memory under a very large invalid backlog.
+                        deferred.clear()
+                    await publish_due_articles(
+                        factory,
+                        revalidator,
+                        deferred=deferred,
+                        retry_seconds=settings.article_scheduler_interval_seconds,
+                    )
+                    failures = 0
+                    continue  # Drain overdue batches without an added polling delay.
+                if deferred:
+                    retry_at = min(deferred.values())
+                    deadline = min(deadline, retry_at) if deadline is not None else retry_at
+            failures = 0
+            await wait_for_schedule_change(wake, deadline)
         except Exception:
-            logger.error("article.scheduler_poll_failed")
-        await asyncio.sleep(settings.article_scheduler_interval_seconds)
+            failures = min(failures + 1, 10)
+            delay = min(
+                settings.background_max_backoff_seconds,
+                settings.article_scheduler_interval_seconds * 2 ** (failures - 1),
+            )
+            logger.error("article.scheduler_failed retry_seconds=%s", round(delay))
+            # During an outage, incoming edits must not bypass failure backoff.
+            await asyncio.sleep(delay * random.uniform(0.8, 1.0))

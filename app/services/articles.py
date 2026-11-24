@@ -65,7 +65,9 @@ async def validate_published(session: AsyncSession, article: Article) -> None:
             "Publication requires title, article type and author",
         )
     author = await session.scalar(
-        select(Author).where(Author.id == article.author_id).execution_options(populate_existing=True)
+        select(Author)
+        .where(Author.id == article.author_id)
+        .execution_options(populate_existing=True)
     )
     if author is None or not author.is_active:
         raise APIError(422, "publication_invalid", "Publication requires an active author")
@@ -112,7 +114,7 @@ async def create_article(
         session.add(article)
         await session.flush()
         audit(session, actor, "article.create", "article", article.id, ip)
-        await reconcile_media(session, image_urls(article))
+        await reconcile_media(session, image_urls(article), known_used=image_urls(article))
         article = await get_article(session, article.id)
     return article
 
@@ -178,7 +180,9 @@ async def update_article(
                     "new_status": article.status,
                 },
             )
-        await reconcile_media(session, old_images | image_urls(article))
+        await reconcile_media(
+            session, old_images | image_urls(article), known_used=image_urls(article)
+        )
         article = await get_article(session, identity)
     if fields and (was_public or article.status == "published"):
         await revalidator.notify("article.update", article.id, [old_slug, article.slug])

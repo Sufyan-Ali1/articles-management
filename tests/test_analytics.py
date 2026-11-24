@@ -61,7 +61,7 @@ async def test_ingest_requires_server_secret(client, application, monkeypatch):
 async def test_duplicate_event_does_not_increment_count():
     article = SimpleNamespace(id=uuid4())
     session = AsyncMock()
-    session.scalar.side_effect = [article, None]
+    session.scalar.side_effect = [None, article, None]
     data = ArticleViewCreate(event_id=uuid4(), session_id=uuid4(), article_slug="example")
     await record_view(session, data)
     session.execute.assert_not_awaited()
@@ -79,13 +79,13 @@ async def test_new_view_increments_count_atomically_and_uses_link_metadata():
         content="comment-01",
     )
     session = AsyncMock()
-    session.scalar.side_effect = [article, uuid4()]
+    session.scalar.side_effect = [None, article, uuid4()]
     session.get.return_value = link
     data = ArticleViewCreate(
         event_id=uuid4(), session_id=uuid4(), article_slug="example", tracking_link_id=link.id
     )
     await record_view(session, data)
-    stmt = session.scalar.call_args_list[1].args[0]
+    stmt = session.scalar.call_args_list[2].args[0]
     compiled = stmt.compile(dialect=postgresql.dialect())
     assert compiled.params["source"] == "linkedin"
     assert compiled.params["campaign"] == "launch"
@@ -239,6 +239,7 @@ async def test_utm_view_overrides_referrer_and_preserves_campaign(configured):
     session = AsyncMock()
     source_id = uuid4()
     session.scalar.side_effect = [
+        None,
         SimpleNamespace(id=uuid4()),
         SimpleNamespace(id=source_id) if configured else None,
         uuid4(),
@@ -256,7 +257,7 @@ async def test_utm_view_overrides_referrer_and_preserves_campaign(configured):
             referrer_domain="google.com",
         ),
     )
-    statement = session.scalar.call_args_list[2].args[0]
+    statement = session.scalar.call_args_list[3].args[0]
     values = statement.compile(dialect=postgresql.dialect()).params
     assert values["source"] == "linkedin"
     assert values["source_id"] == (source_id if configured else None)

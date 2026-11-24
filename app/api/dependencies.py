@@ -1,11 +1,12 @@
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
 from fastapi import Depends, Request
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import PublicCache
 from app.core.errors import APIError
 from app.core.limits import Limit
 from app.core.rbac import require_roles
@@ -147,3 +148,7 @@ async def public_or_staff_access(
 ) -> None:
     if actor is None:
         await public_api_access(request, api_user, api_key)
+
+
+def public_cache(request: Request) -> PublicCache:
+    return cast(PublicCache, request.app.state.public_cache)

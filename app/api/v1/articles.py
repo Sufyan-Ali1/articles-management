@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from app.api.dependencies import Actor, Admin, Reviewer, Session, public_api_access
+from app.api.dependencies import Actor, Admin, Reviewer, Session, public_api_access, public_cache
 from app.core.errors import not_found
 from app.core.middleware import client_ip
 from app.models import Article
@@ -37,12 +37,22 @@ SORTS = {"title", "created_at", "updated_at", "published_at", "view_count"}
     "/articles", dependencies=[Depends(public_api_access)], response_model=Page[ArticleSummary]
 )
 async def public_articles(
-    session: Session, params: Annotated[PublicArticleFilters, Query()]
+    request: Request, session: Session, params: Annotated[PublicArticleFilters, Query()]
 ) -> Page[ArticleSummary]:
-    rows, total = await list_records(
-        session, Article, params, query=article_query(params, public=True), allowed=SORTS
+    async def load() -> Page[ArticleSummary]:
+        rows, total = await list_records(
+            session, Article, params, query=article_query(params, public=True), allowed=SORTS
+        )
+        return page_response([ArticleSummary.model_validate(r) for r in rows], total, params)
+
+    if params.search or params.page > 10:
+        return await load()
+    return await public_cache(request).get(
+        "articles:" + params.model_dump_json(),
+        Page[ArticleSummary],
+        request.app.state.settings.public_cache_listing_ttl,
+        load,
     )
-    return page_response([ArticleSummary.model_validate(r) for r in rows], total, params)
 
 
 @router.get(
@@ -50,11 +60,19 @@ async def public_articles(
     dependencies=[Depends(public_api_access)],
     response_model=Data[ArticleResponse],
 )
-async def article_detail(slug: str, session: Session) -> Data[ArticleResponse]:
-    row = await public_detail(session, slug)
-    result = ArticleResponse.model_validate(row)
-    result.schema_data = article_graph(row)
-    return Data(data=result)
+async def article_detail(slug: str, request: Request, session: Session) -> Data[ArticleResponse]:
+    async def load() -> Data[ArticleResponse]:
+        row = await public_detail(session, slug)
+        result = ArticleResponse.model_validate(row)
+        result.schema_data = article_graph(row)
+        return Data(data=result)
+
+    return await public_cache(request).get(
+        "article:" + slug,
+        Data[ArticleResponse],
+        request.app.state.settings.public_cache_article_ttl,
+        load,
+    )
 
 
 @router.get("/admin/articles", response_model=Page[AdminArticleSummary])

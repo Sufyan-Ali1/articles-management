@@ -12,6 +12,7 @@ class Settings(BaseSettings):
 
     environment: Literal["development", "test", "production"] = "development"
     database_url: str
+    migration_database_url: str | None = Field(default=None, repr=False)
     api_user: SecretStr | None = None
     api_key: SecretStr | None = None
     jwt_secret: SecretStr
@@ -39,6 +40,21 @@ class Settings(BaseSettings):
     cloudinary_api_key: str | None = None
     cloudinary_api_secret: SecretStr | None = None
     cloudinary_max_image_bytes: int = Field(default=10485760, ge=1024, le=10485760)
+    media_cleanup_interval_seconds: float = Field(default=21600, ge=60, le=604800)
+    media_cleanup_retry_seconds: float = Field(default=60, ge=1, le=3600)
+    background_max_backoff_seconds: float = Field(default=300, ge=1, le=3600)
+    public_cache_enabled: bool = True
+    public_cache_max_entries: int = Field(default=512, ge=1, le=10000)
+    public_cache_max_bytes: int = Field(default=16777216, ge=1024, le=268435456)
+    public_cache_max_flights: int = Field(default=64, ge=1, le=1000)
+    public_cache_article_ttl: float = Field(default=60, ge=0, le=3600)
+    public_cache_listing_ttl: float = Field(default=30, ge=0, le=3600)
+    public_cache_taxonomy_ttl: float = Field(default=300, ge=0, le=3600)
+    nextjs_retry_attempts: int = Field(default=3, ge=1, le=5)
+    nextjs_retry_queue_size: int = Field(default=128, ge=1, le=1000)
+    nextjs_retry_base_seconds: float = Field(default=1, ge=0.01, le=60)
+    article_scheduler_mode: Literal["timer", "poll"] = "timer"
+    db_transaction_pooler: bool | None = None
     media_cleanup_grace_hours: int = Field(default=24, ge=1)
     nextjs_revalidation_url: str | None = None
     nextjs_revalidation_secret: SecretStr | None = None

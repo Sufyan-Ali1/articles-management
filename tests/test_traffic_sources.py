@@ -83,7 +83,7 @@ async def test_referrer_event_uses_registered_source(monkeypatch):
     from app.services import analytics
 
     session = AsyncMock()
-    session.scalar.side_effect = [SimpleNamespace(id=uuid4()), uuid4()]
+    session.scalar.side_effect = [None, SimpleNamespace(id=uuid4()), uuid4()]
     source = SimpleNamespace(id=uuid4(), slug="linkedin")
     monkeypatch.setattr(analytics, "match_referrer", AsyncMock(return_value=source))
     await record_view(
@@ -95,7 +95,7 @@ async def test_referrer_event_uses_registered_source(monkeypatch):
             referrer_domain="www.linkedin.com",
         ),
     )
-    values = session.scalar.call_args_list[1].args[0].compile(dialect=postgresql.dialect()).params
+    values = session.scalar.call_args_list[2].args[0].compile(dialect=postgresql.dialect()).params
     assert values["source_id"] == source.id and values["source"] == "linkedin"
 
 

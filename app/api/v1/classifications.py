@@ -9,6 +9,7 @@ from app.api.dependencies import (
     OptionalActor,
     Session,
     classification_access,
+    public_cache,
     public_or_staff_access,
 )
 from app.core.errors import not_found
@@ -44,14 +45,28 @@ category_router = APIRouter(prefix="/categories", tags=["Categories"])
     "", response_model=Page[CategoryResponse], dependencies=[Depends(public_or_staff_access)]
 )
 async def categories(
-    session: Session, actor: OptionalActor, params: Annotated[ClassificationFilters, Query()]
+    request: Request,
+    session: Session,
+    actor: OptionalActor,
+    params: Annotated[ClassificationFilters, Query()],
 ) -> Page[CategoryResponse]:
     classification_access(params.include_inactive, actor)
-    query = select(Category)
-    if not params.include_inactive:
-        query = query.where(Category.is_active)
-    rows, total = await list_records(session, Category, params, query=query)
-    return page_response([CategoryResponse.model_validate(r) for r in rows], total, params)
+
+    async def load() -> Page[CategoryResponse]:
+        query = select(Category)
+        if not params.include_inactive:
+            query = query.where(Category.is_active)
+        rows, total = await list_records(session, Category, params, query=query)
+        return page_response([CategoryResponse.model_validate(r) for r in rows], total, params)
+
+    if actor is not None or params.include_inactive or params.search or params.page > 10:
+        return await load()
+    return await public_cache(request).get(
+        "categories:" + params.model_dump_json(),
+        Page[CategoryResponse],
+        request.app.state.settings.public_cache_taxonomy_ttl,
+        load,
+    )
 
 
 @category_router.get(
@@ -60,16 +75,31 @@ async def categories(
     dependencies=[Depends(public_or_staff_access)],
 )
 async def category_detail(
-    slug: str, session: Session, actor: OptionalActor, include_inactive: bool = False
+    slug: str,
+    request: Request,
+    session: Session,
+    actor: OptionalActor,
+    include_inactive: bool = False,
 ) -> Data[CategoryResponse]:
     classification_access(include_inactive, actor)
-    query = select(Category).where(Category.slug == slug)
-    if not include_inactive:
-        query = query.where(Category.is_active)
-    row = await session.scalar(query)
-    if row is None:
-        raise not_found()
-    return Data(data=CategoryResponse.model_validate(row))
+
+    async def load() -> Data[CategoryResponse]:
+        query = select(Category).where(Category.slug == slug)
+        if not include_inactive:
+            query = query.where(Category.is_active)
+        row = await session.scalar(query)
+        if row is None:
+            raise not_found()
+        return Data(data=CategoryResponse.model_validate(row))
+
+    if actor is not None or include_inactive:
+        return await load()
+    return await public_cache(request).get(
+        "category:" + slug,
+        Data[CategoryResponse],
+        request.app.state.settings.public_cache_taxonomy_ttl,
+        load,
+    )
 
 
 @category_router.post("", status_code=201, response_model=Data[CategoryResponse])
@@ -110,15 +140,29 @@ def simple_router(model: type[Tag] | type[ArticleType], prefix: str) -> APIRoute
         dependencies=[Depends(public_or_staff_access)],
     )
     async def listing(
-        session: Session, actor: OptionalActor, params: Annotated[ClassificationFilters, Query()]
+        request: Request,
+        session: Session,
+        actor: OptionalActor,
+        params: Annotated[ClassificationFilters, Query()],
     ) -> Page[ClassificationResponse]:
         classification_access(params.include_inactive, actor)
-        query = select(model)
-        if not params.include_inactive:
-            query = query.where(model.is_active)
-        rows, total = await list_records(session, model, params, query=query)
-        return page_response(
-            [ClassificationResponse.model_validate(r) for r in rows], total, params
+
+        async def load() -> Page[ClassificationResponse]:
+            query = select(model)
+            if not params.include_inactive:
+                query = query.where(model.is_active)
+            rows, total = await list_records(session, model, params, query=query)
+            return page_response(
+                [ClassificationResponse.model_validate(r) for r in rows], total, params
+            )
+
+        if actor is not None or params.include_inactive or params.search or params.page > 10:
+            return await load()
+        return await public_cache(request).get(
+            model.__tablename__ + ":" + params.model_dump_json(),
+            Page[ClassificationResponse],
+            request.app.state.settings.public_cache_taxonomy_ttl,
+            load,
         )
 
     @result.get(
@@ -128,16 +172,31 @@ def simple_router(model: type[Tag] | type[ArticleType], prefix: str) -> APIRoute
         dependencies=[Depends(public_or_staff_access)],
     )
     async def detail(
-        slug: str, session: Session, actor: OptionalActor, include_inactive: bool = False
+        slug: str,
+        request: Request,
+        session: Session,
+        actor: OptionalActor,
+        include_inactive: bool = False,
     ) -> Data[ClassificationResponse]:
         classification_access(include_inactive, actor)
-        query = select(model).where(model.slug == slug)
-        if not include_inactive:
-            query = query.where(model.is_active)
-        row = await session.scalar(query)
-        if row is None:
-            raise not_found()
-        return Data(data=ClassificationResponse.model_validate(row))
+
+        async def load() -> Data[ClassificationResponse]:
+            query = select(model).where(model.slug == slug)
+            if not include_inactive:
+                query = query.where(model.is_active)
+            row = await session.scalar(query)
+            if row is None:
+                raise not_found()
+            return Data(data=ClassificationResponse.model_validate(row))
+
+        if actor is not None or include_inactive:
+            return await load()
+        return await public_cache(request).get(
+            model.__tablename__ + ":slug:" + slug,
+            Data[ClassificationResponse],
+            request.app.state.settings.public_cache_taxonomy_ttl,
+            load,
+        )
 
     @result.post(
         "",

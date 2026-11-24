@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 from sqlalchemy import String, cast, func, select, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from app.core.errors import APIError, not_found
 from app.core.rbac import require_roles
@@ -103,9 +104,24 @@ async def resolve_link(session: AsyncSession, code: str) -> TrackingDestination:
 
 async def record_view(session: AsyncSession, data: ArticleViewCreate) -> None:
     async with transaction(session):
+        # A committed duplicate needs neither attribution work nor the hot article lock.
+        if (
+            await session.scalar(
+                select(ArticleViewEvent.id)
+                .join(Article, Article.id == ArticleViewEvent.article_id)
+                .where(
+                    ArticleViewEvent.event_id == data.event_id,
+                    Article.slug == data.article_slug,
+                    Article.status == "published",
+                )
+            )
+            is not None
+        ):
+            return
         # Row locking serializes against unpublication/deletion and keeps count + event atomic.
         article = await session.scalar(
             select(Article)
+            .options(load_only(Article.id, raiseload=True))
             .where(Article.slug == data.article_slug, Article.status == "published")
             .with_for_update()
         )
@@ -173,7 +189,18 @@ async def report(session: AsyncSession, params: AnalyticsFilters) -> AnalyticsRe
         if value is not None:
             conditions.append(getattr(event, field) == value)
     # A repeatable snapshot keeps totals and paginated groups consistent within this request.
-    base = select(event).where(*conditions).cte("filtered_events")
+    base = (
+        select(
+            event.article_id,
+            event.source,
+            event.campaign,
+            event.tracking_link_id,
+            event.created_at,
+            event.session_id,
+        )
+        .where(*conditions)
+        .cte("filtered_events")
+    )
     key = {
         "source": base.c.source,
         "article": cast(base.c.article_id, String),

@@ -11,6 +11,7 @@ from app.core.api_consumer import valid_api_consumer
 from app.core.config import Settings
 from app.core.errors import APIError
 from app.core.limits import Limit, RateLimiter
+from app.core.observability import QueryStats, request_queries
 
 
 def client_ip(scope: Scope) -> str:
@@ -38,6 +39,8 @@ class RequestProtection:
         started = False
         status = 500
         begin = time.monotonic()
+        query_stats = QueryStats()
+        query_token = request_queries.set(query_stats)
 
         async def wrapped_send(message: Message) -> None:
             nonlocal started, status
@@ -150,13 +153,31 @@ class RequestProtection:
                     APIError(500, "internal_error", "An internal error occurred"),
                 )
         finally:
+            route = getattr(scope.get("route"), "path", "unmatched")
+            application = scope.get("app")
+            engine = getattr(getattr(application, "state", None), "engine", None)
+            pool = engine.pool if engine is not None else None
+            cache = getattr(getattr(application, "state", None), "public_cache", None)
             logging.getLogger(__name__).info(
-                "request.completed request_id=%s method=%s status=%s duration_ms=%s",
+                "request.completed request_id=%s method=%s status=%s duration_ms=%s "
+                "route=%s db_queries=%s pool_checked_out=%s pool_size=%s pool_overflow=%s "
+                "cache_entries=%s cache_bytes=%s cache_hits=%s cache_misses=%s cache_coalesced=%s",
                 request_id,
                 scope["method"],
                 status,
                 round((time.monotonic() - begin) * 1000),
+                route,
+                query_stats.count,
+                pool.checkedout() if pool is not None else 0,
+                pool.size() if pool is not None else 0,
+                max(0, pool.overflow()) if pool is not None else 0,
+                len(cache.entries) if cache is not None else 0,
+                cache.bytes if cache is not None else 0,
+                cache.metrics["hits"] if cache is not None else 0,
+                cache.metrics["misses"] if cache is not None else 0,
+                cache.metrics["coalesced"] if cache is not None else 0,
             )
+            request_queries.reset(query_token)
 
     async def error(
         self, scope: Scope, receive: Receive, send: Send, request_id: str, exc: APIError

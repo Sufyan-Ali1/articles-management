@@ -40,20 +40,37 @@ def image_urls(article: Article) -> set[str]:
     return content_urls(article.content_html, article.featured_image)
 
 
-async def saved_urls(session: AsyncSession) -> set[str]:
+async def saved_urls(session: AsyncSession, targets: set[str] | None = None) -> set[str]:
+    """Exact legacy HTML reference check, streamed and stopped once targets are found.
+
+    Removal/deletion still needs an exact shared-reference check without a reference
+    table migration. Addition/unchanged-image reconciliation never needs this scan.
+    """
     result: set[str] = set()
-    for content, featured in await session.execute(
-        select(Article.content_html, Article.featured_image)
-    ):
-        result.update(content_urls(content, featured))
+    rows = await session.stream(
+        select(Article.content_html, Article.featured_image).execution_options(yield_per=100)
+    )
+    try:
+        async for content, featured in rows:
+            urls = content_urls(content, featured)
+            result.update(urls if targets is None else urls & targets)
+            if targets is not None and targets <= result:
+                break
+    finally:
+        await rows.close()
     return result
 
 
-async def reconcile_media(session: AsyncSession, changed: set[str]) -> None:
+async def reconcile_media(
+    session: AsyncSession, changed: set[str], *, known_used: set[str] | None = None
+) -> None:
     # Call after flushing an article change, while holding MEDIA_LOCK.
     if not changed:
         return
-    used = await saved_urls(session)
+    used = set(known_used or ())
+    uncertain = changed - used
+    if uncertain:
+        used.update(await saved_urls(session, uncertain))
     assets = await session.scalars(select(MediaAsset).where(MediaAsset.secure_url.in_(changed)))
     for asset in assets:
         if asset.secure_url in used:
@@ -198,7 +215,9 @@ async def cleanup_media(session: AsyncSession, settings: Settings) -> int:
             )
             if asset is None:
                 break
-            if asset.secure_url and asset.secure_url in await saved_urls(session):
+            if asset.secure_url and asset.secure_url in await saved_urls(
+                session, {asset.secure_url}
+            ):
                 asset.unused_since = None
                 continue
             # Block stale editor saves before making an irreversible external request.
@@ -221,15 +240,26 @@ async def cleanup_media(session: AsyncSession, settings: Settings) -> int:
 
 
 async def media_cleanup_worker(factory: Any, settings: Settings) -> None:
-    """Each API process sweeps every 15 minutes; database locks coordinate workers."""
+    """Infrequent sweeps; bounded quick retries retain all deletion safeguards."""
     import logging
+    import random
 
     import anyio
 
     while True:
-        await anyio.sleep(900)
-        try:
-            async with factory() as session:
-                await cleanup_media(session, settings)
-        except Exception:
-            logging.getLogger(__name__).warning("media.cleanup_failed; will retry next sweep")
+        await anyio.sleep(settings.media_cleanup_interval_seconds)
+        for attempt in range(3):
+            try:
+                async with factory() as session:
+                    await cleanup_media(session, settings)
+                break
+            except Exception:
+                logging.getLogger(__name__).warning("media.cleanup_failed attempt=%s", attempt + 1)
+                if attempt < 2:
+                    await anyio.sleep(
+                        min(
+                            settings.background_max_backoff_seconds,
+                            settings.media_cleanup_retry_seconds * 2**attempt,
+                        )
+                        * random.uniform(0.8, 1.0)
+                    )

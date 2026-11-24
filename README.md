@@ -1,6 +1,6 @@
 # Blog backend
 
-FastAPI modular monolith for a Next.js blog and admin dashboard. Python 3.12+, PostgreSQL, async SQLAlchemy/asyncpg, JWT, Argon2id, Alembic, and ten application tables. Includes public topic suggestions, administrative reviews, transactional audit logging, and optional Next.js revalidation. Includes persistent refresh sessions. No registration, automatic generation, or automatic publication.
+FastAPI modular monolith for a Next.js blog and admin dashboard. Python 3.12+, PostgreSQL, async SQLAlchemy/asyncpg, JWT, Argon2id, Alembic, and ten application tables. Includes public topic suggestions, administrative reviews, transactional audit logging, and optional Next.js revalidation. Includes persistent refresh sessions. No registration or automatic content generation. Scheduled publication uses the backend scheduler.
 
 ## Configured local database
 
@@ -111,7 +111,7 @@ Classification GETs expose active records. Admins can use `include_inactive=true
 - PATCH preserves omitted fields; explicit null clears only nullable fields. `category_ids`/`tag_ids` replace their respective sets when supplied. Duplicate and unknown IDs are rejected. Slugs are generated from names/titles if omitted on create; supply an ASCII slug for titles without ASCII letters/digits. Collisions return 409. Changing a title preserves its existing slug.
 - HTML is sanitized using nh3, retaining article tables, images, code, and affiliate URLs/relationships while removing executable content and unsafe URLs. Featured images require absolute HTTP(S) URLs. Sanitized HTML permits safe root-relative links/images and fragment anchors. No uploads or URL fetching are performed.
 - `schema` accepts a bounded JSON-LD object or graph: Schema.org context, type syntax, safe URL-bearing values, no executable markup, maximum 64 KiB and nesting depth 16. This is structural validation, not complete vocabulary validation or certification for search-engine rich results. Next.js owns rendering, metadata, canonical URLs, and sitemaps; escape `<` when embedding serialized JSON-LD in HTML.
-- Each successful public detail request atomically increments `view_count` without changing editorial `updated_at`. These are raw API request counts, including bots, excluding frontend cache hits; they are not unique visitor analytics.
+- Public article reads do not increment `view_count`. Authenticated server-to-server analytics events increment it atomically once per event ID without changing editorial `updated_at`.
 
 ### Article requests
 
@@ -223,3 +223,12 @@ Contact form storage: see [contact message API and frontend integration](docs/CO
 Traffic attribution: see [tracking links, reports, and deployment setup](docs/TRAFFIC_TRACKING.md).
 
 Public data API authentication: see [API_USER/API_KEY setup and route scope](docs/PUBLIC_API_ACCESS.md). The website uses a server-only gateway; staff/admin authentication remains bearer-based.
+
+
+## Backend compute optimization
+
+See [the implementation and operations report](docs/BACKEND_OPTIMIZATION.md) for
+scheduler assumptions, public DTO caching, additive category-summary/sitemap APIs,
+pooled connection configuration, validation evidence, phased deployment and rollback.
+Frequent liveness checks use `/health`; `/ready` deliberately checks PostgreSQL and
+should be invoked separately for dependency diagnostics.

@@ -36,6 +36,13 @@ async def test_database_schema_and_seed(db_session: AsyncSession) -> None:
         "article_tags",
         "admin_logs",
         "article_requests",
+        "authors",
+        "media_assets",
+        "subscribers",
+        "contact_messages",
+        "traffic_sources",
+        "tracking_links",
+        "article_view_events",
     }
     await seed(db_session)
     await seed(db_session)

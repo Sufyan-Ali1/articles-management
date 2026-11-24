@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, MagicMock, Mock
 from uuid import uuid4
 
 import httpx
@@ -99,7 +99,11 @@ def configured(settings):
 
 
 def session_for(asset, references=()):
+    rows = MagicMock()
+    rows.__aiter__.return_value = references
+    rows.close = AsyncMock()
     return SimpleNamespace(
+        stream=AsyncMock(return_value=rows),
         commit=AsyncMock(),
         rollback=AsyncMock(),
         add=Mock(),

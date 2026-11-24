@@ -61,8 +61,16 @@ def migrated_database() -> Iterator[str]:
         pytest.fail(
             "TEST_DATABASE_URL must use asyncpg and a dedicated database name ending in _test"
         )
-    previous = {k: os.environ.get(k) for k in ("DATABASE_URL", "JWT_SECRET", "ENVIRONMENT")}
-    os.environ.update(DATABASE_URL=url, JWT_SECRET=secrets.token_urlsafe(48), ENVIRONMENT="test")
+    previous = {
+        k: os.environ.get(k)
+        for k in ("DATABASE_URL", "MIGRATION_DATABASE_URL", "JWT_SECRET", "ENVIRONMENT")
+    }
+    os.environ.update(
+        DATABASE_URL=url,
+        MIGRATION_DATABASE_URL=url,
+        JWT_SECRET=secrets.token_urlsafe(48),
+        ENVIRONMENT="test",
+    )
     get_settings.cache_clear()
     try:
         config = Config(str(Path(__file__).parents[1] / "alembic.ini"))
@@ -97,7 +105,7 @@ async def db_app(db_settings: Settings) -> AsyncIterator[FastAPI]:
     async with factory() as session:
         await session.execute(
             text(
-                "TRUNCATE article_view_events, tracking_links, traffic_sources, contact_messages, subscribers, article_requests, admin_logs, article_tags, article_categories, articles, authors, categories, tags, article_types, users CASCADE"
+                "TRUNCATE media_assets, article_view_events, tracking_links, traffic_sources, contact_messages, subscribers, article_requests, admin_logs, article_tags, article_categories, articles, authors, categories, tags, article_types, users CASCADE"
             )
         )
         await session.commit()
