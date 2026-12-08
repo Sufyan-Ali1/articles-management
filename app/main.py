@@ -27,6 +27,7 @@ from app.api.v1 import (
     public,
     requests,
     subscriptions,
+    tool_analytics,
     users,
 )
 from app.core.cache import PublicCache
@@ -195,6 +196,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         classifications.router,
         articles.router,
         analytics.router,
+        tool_analytics.router,
         requests.router,
         subscriptions.router,
         contacts.router,

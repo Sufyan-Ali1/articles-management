@@ -14,6 +14,7 @@ def test_application_tables() -> None:
         "tracking_links",
         "traffic_sources",
         "article_view_events",
+        "tool_usage_events",
         "subscribers",
         "contact_messages",
         "refresh_sessions",

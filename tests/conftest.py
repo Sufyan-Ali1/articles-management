@@ -105,7 +105,7 @@ async def db_app(db_settings: Settings) -> AsyncIterator[FastAPI]:
     async with factory() as session:
         await session.execute(
             text(
-                "TRUNCATE media_assets, article_view_events, tracking_links, traffic_sources, contact_messages, subscribers, article_requests, admin_logs, article_tags, article_categories, articles, authors, categories, tags, article_types, users CASCADE"
+                "TRUNCATE tool_usage_events, media_assets, article_view_events, tracking_links, traffic_sources, contact_messages, subscribers, article_requests, admin_logs, article_tags, article_categories, articles, authors, categories, tags, article_types, users CASCADE"
             )
         )
         await session.commit()

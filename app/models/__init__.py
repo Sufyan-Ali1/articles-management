@@ -17,8 +17,10 @@ from app.models.entities import (
     article_categories,
     article_tags,
 )
+from app.models.tools import ToolUsageEvent
 
 __all__ = [
+    "ToolUsageEvent",
     "AdminLog",
     "Article",
     "ArticleRequest",

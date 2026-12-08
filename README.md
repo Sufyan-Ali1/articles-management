@@ -232,3 +232,11 @@ scheduler assumptions, public DTO caching, additive category-summary/sitemap API
 pooled connection configuration, validation evidence, phased deployment and rollback.
 Frequent liveness checks use `/health`; `/ready` deliberately checks PostgreSQL and
 should be invoked separately for dependency diagnostics.
+
+## QR tool analytics
+
+Static QR generation runs in the website browser. The backend accepts allowlisted usage
+metadata at `POST /api/v1/analytics/tool-events` and provides staff reports at
+`GET /api/v1/admin/analytics/tools`. Apply `alembic upgrade head` before deployment.
+See [the QR integration contract](docs/qr-generator.md) for events, authentication,
+customization settings, privacy boundaries and frontend integration.

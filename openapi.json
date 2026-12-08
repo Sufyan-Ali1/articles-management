@@ -8164,6 +8164,472 @@
         }
       }
     },
+    "/api/v1/analytics/tool-events": {
+      "post": {
+        "tags": [
+          "Tool analytics"
+        ],
+        "summary": "Ingest",
+        "description": "Server-to-server usage metadata only. Never send QR contents or files. Reuse event_id when retrying.",
+        "operationId": "ingest_api_v1_analytics_tool_events_post",
+        "security": [
+          {
+            "APIUser": [],
+            "APIKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-analytics-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Analytics-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolEventCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/analytics/tools": {
+      "get": {
+        "tags": [
+          "Tool analytics"
+        ],
+        "summary": "Report",
+        "operationId": "report_api_v1_admin_analytics_tools_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "End"
+            }
+          },
+          {
+            "name": "tool",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "qr-generator",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tool"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "opened",
+                    "generated",
+                    "download_clicked",
+                    "failed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          },
+          {
+            "name": "qr_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "url",
+                    "text",
+                    "wifi",
+                    "contact",
+                    "email",
+                    "phone",
+                    "sms",
+                    "whatsapp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Qr Type"
+            }
+          },
+          {
+            "name": "download_format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "png",
+                    "svg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Download Format"
+            }
+          },
+          {
+            "name": "error_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "invalid_input",
+                    "capacity_exceeded",
+                    "generation_failed",
+                    "download_failed",
+                    "logo_invalid"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error Code"
+            }
+          },
+          {
+            "name": "has_logo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Logo"
+            }
+          },
+          {
+            "name": "group_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "tool",
+                "action",
+                "qr_type",
+                "day",
+                "download_format",
+                "error_code",
+                "has_logo",
+                "error_correction",
+                "size"
+              ],
+              "type": "string",
+              "default": "qr_type",
+              "title": "Group By"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_ToolAnalyticsReport_"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        }
+      }
+    },
     "/api/v1/article-requests": {
       "post": {
         "tags": [
@@ -12801,6 +13267,18 @@
         ],
         "title": "Data[Token]"
       },
+      "Data_ToolAnalyticsReport_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ToolAnalyticsReport"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Data[ToolAnalyticsReport]"
+      },
       "Data_TrackingDestination_": {
         "properties": {
           "data": {
@@ -13355,6 +13833,55 @@
         ],
         "title": "Page[UserResponse]"
       },
+      "QRSettings": {
+        "properties": {
+          "foreground": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Foreground",
+            "default": "#000000"
+          },
+          "background": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Background",
+            "default": "#ffffff"
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 4096.0,
+            "minimum": 128.0,
+            "title": "Size",
+            "default": 1024
+          },
+          "error_correction": {
+            "type": "string",
+            "enum": [
+              "L",
+              "M",
+              "Q",
+              "H"
+            ],
+            "title": "Error Correction",
+            "default": "M"
+          },
+          "margin": {
+            "type": "integer",
+            "maximum": 16.0,
+            "minimum": 4.0,
+            "title": "Margin",
+            "default": 4
+          },
+          "has_logo": {
+            "type": "boolean",
+            "title": "Has Logo",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "QRSettings"
+      },
       "RequestCreate": {
         "properties": {
           "topic": {
@@ -13758,6 +14285,237 @@
           "expires_in"
         ],
         "title": "Token"
+      },
+      "ToolAnalyticsReport": {
+        "properties": {
+          "events": {
+            "type": "integer",
+            "title": "Events"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "opens": {
+            "type": "integer",
+            "title": "Opens"
+          },
+          "generations": {
+            "type": "integer",
+            "title": "Generations"
+          },
+          "download_clicks": {
+            "type": "integer",
+            "title": "Download Clicks"
+          },
+          "failures": {
+            "type": "integer",
+            "title": "Failures"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ToolAnalyticsRow"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "total_groups": {
+            "type": "integer",
+            "title": "Total Groups"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "events",
+          "sessions",
+          "opens",
+          "generations",
+          "download_clicks",
+          "failures",
+          "groups",
+          "total_groups",
+          "page",
+          "page_size"
+        ],
+        "title": "ToolAnalyticsReport"
+      },
+      "ToolAnalyticsRow": {
+        "properties": {
+          "events": {
+            "type": "integer",
+            "title": "Events"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "opens": {
+            "type": "integer",
+            "title": "Opens"
+          },
+          "generations": {
+            "type": "integer",
+            "title": "Generations"
+          },
+          "download_clicks": {
+            "type": "integer",
+            "title": "Download Clicks"
+          },
+          "failures": {
+            "type": "integer",
+            "title": "Failures"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "events",
+          "sessions",
+          "opens",
+          "generations",
+          "download_clicks",
+          "failures",
+          "key"
+        ],
+        "title": "ToolAnalyticsRow"
+      },
+      "ToolEventCreate": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Session Id"
+          },
+          "tool": {
+            "type": "string",
+            "const": "qr-generator",
+            "title": "Tool",
+            "default": "qr-generator"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "opened",
+              "generated",
+              "download_clicked",
+              "failed"
+            ],
+            "title": "Action"
+          },
+          "operation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Id"
+          },
+          "qr_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "url",
+                  "text",
+                  "wifi",
+                  "contact",
+                  "email",
+                  "phone",
+                  "sms",
+                  "whatsapp"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Type"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QRSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "download_format": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "png",
+                  "svg"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Format"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "invalid_input",
+                  "capacity_exceeded",
+                  "generation_failed",
+                  "download_failed",
+                  "logo_invalid"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3600000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event_id",
+          "session_id",
+          "action"
+        ],
+        "title": "ToolEventCreate"
       },
       "TrackingDestination": {
         "properties": {
